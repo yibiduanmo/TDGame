@@ -16,6 +16,11 @@ Saved/
 *.VC.opendb
 *.user
 
+# Visual Studio Code
+.vscode/
+*.code-workspace
+.ignore
+
 # Build / debug leftovers
 *.pdb
 *.log
