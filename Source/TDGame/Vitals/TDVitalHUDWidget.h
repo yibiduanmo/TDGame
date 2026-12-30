@@ -6,6 +6,7 @@
 #include "Blueprint/UserWidget.h"
 #include "TDVitalHUDWidget.generated.h"
 
+class UBorder;
 class UProgressBar;
 class UTextBlock;
 class UTDVitalsComponent;
@@ -14,12 +15,12 @@ class UTDVitalsComponent;
  *  Base class for the survival HUD (health, hunger, thirst, body temperature).
  *
  *  Visual layout and styling live in the Widget Blueprint "WBP_VitalHUD" (Content/UI),
- *  which inherits from this class. Widgets in the Blueprint must use the names below so
- *  they bind automatically via BindWidget.
+ *  which inherits from this class and can be edited visually in the UMG designer.
+ *  Widgets in the Blueprint must use the names below so they bind automatically via
+ *  BindWidget (or BindWidgetOptional for the decorative condition widgets).
  *
- *  This class only handles game logic: binding to UTDVitalsComponent and refreshing the
- *  bound widgets from its delegates. It also works as a plain native class (without any
- *  bound widgets) as a safe fallback if the Widget Blueprint is missing.
+ *  This class handles game logic: binding to UTDVitalsComponent and refreshing the
+ *  bound widgets (values, colors, condition badge, critical pulse) from its delegates.
  */
 UCLASS(Abstract)
 class TDGAME_API UTDVitalHUDWidget : public UUserWidget
@@ -84,47 +85,65 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category="Vitals|UI", meta=(BindWidget))
 	TObjectPtr<UTextBlock> ConditionText;
 
+	// ---- Optional decorative widgets from WBP_VitalHUD (tinted dynamically with the condition color) ----
+
+	/** Rounded pill background behind the condition text */
+	UPROPERTY(BlueprintReadOnly, Category="Vitals|UI", meta=(BindWidgetOptional))
+	TObjectPtr<UBorder> ConditionPill;
+
+	/** Small status dot inside the condition pill */
+	UPROPERTY(BlueprintReadOnly, Category="Vitals|UI", meta=(BindWidgetOptional))
+	TObjectPtr<UBorder> ConditionDot;
+
+	/** Accent bar next to the title */
+	UPROPERTY(BlueprintReadOnly, Category="Vitals|UI", meta=(BindWidgetOptional))
+	TObjectPtr<UBorder> ConditionAccent;
+
 	// ---- Design-time colors used for dynamic state feedback ----
 
 	/** Progress bar fill color for health at normal levels */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
-	FLinearColor HealthColor = FLinearColor(0.86f, 0.18f, 0.18f, 1.f);
+	FLinearColor HealthColor = FLinearColor(0.86f, 0.09f, 0.17f, 1.f);
 
 	/** Progress bar fill color for health / hunger / thirst when critically low */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
-	FLinearColor CriticalColor = FLinearColor(1.f, 0.32f, 0.22f, 1.f);
+	FLinearColor CriticalColor = FLinearColor(0.90f, 0.13f, 0.08f, 1.f);
 
 	/** Progress bar fill color for hunger at normal levels */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
-	FLinearColor HungerColor = FLinearColor(0.96f, 0.56f, 0.16f, 1.f);
+	FLinearColor HungerColor = FLinearColor(0.92f, 0.38f, 0.04f, 1.f);
 
 	/** Progress bar fill color for thirst at normal levels */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
-	FLinearColor ThirstColor = FLinearColor(0.22f, 0.58f, 0.96f, 1.f);
+	FLinearColor ThirstColor = FLinearColor(0.10f, 0.44f, 0.90f, 1.f);
 
 	/** Temperature bar color when freezing */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
-	FLinearColor TemperatureColdColor = FLinearColor(0.35f, 0.62f, 1.f, 1.f);
+	FLinearColor TemperatureColdColor = FLinearColor(0.18f, 0.42f, 0.95f, 1.f);
 
 	/** Temperature bar color at normal body temperature */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
-	FLinearColor TemperatureNormalColor = FLinearColor(0.35f, 0.86f, 0.7f, 1.f);
+	FLinearColor TemperatureNormalColor = FLinearColor(0.10f, 0.68f, 0.50f, 1.f);
 
 	/** Temperature bar color when overheating */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
-	FLinearColor TemperatureHotColor = FLinearColor(0.96f, 0.32f, 0.2f, 1.f);
+	FLinearColor TemperatureHotColor = FLinearColor(0.92f, 0.18f, 0.06f, 1.f);
 
-	/** Condition text color when everything is normal */
+	/** Condition color when everything is normal (text, status dot, accent bar and pill tint) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
-	FLinearColor ConditionNormalColor = FLinearColor(0.55f, 0.9f, 0.62f, 1.f);
+	FLinearColor ConditionNormalColor = FLinearColor(0.36f, 0.86f, 0.54f, 1.f);
 
-	/** Condition text color for non-critical warnings */
+	/** Condition color for non-critical warnings */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
-	FLinearColor ConditionWarningColor = FLinearColor(1.f, 0.78f, 0.3f, 1.f);
+	FLinearColor ConditionWarningColor = FLinearColor(0.98f, 0.68f, 0.26f, 1.f);
 
-	/** Condition text color for critical states */
+	/** Condition color for critical states */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
-	FLinearColor ConditionCriticalColor = FLinearColor(0.95f, 0.22f, 0.18f, 1.f);
+	FLinearColor ConditionCriticalColor = FLinearColor(0.95f, 0.34f, 0.26f, 1.f);
+
+	/** Condition color when no vitals component is bound */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
+	FLinearColor ConditionUnknownColor = FLinearColor(0.58f, 0.64f, 0.74f, 1.f);
 
 private:
 
@@ -134,6 +153,15 @@ private:
 	void RefreshTemperature();
 	void RefreshCondition();
 
+	/** Applies the given condition color to the condition text and optional decorative widgets */
+	void ApplyConditionVisuals(const FLinearColor& Color);
+
 	/** Weak pointer to the bound component */
 	TWeakObjectPtr<UTDVitalsComponent> BoundVitals;
+
+	/** Drives the critical-state pulse animation of the status dot */
+	float ConditionPulseTime = 0.f;
+
+	/** True while the current condition is critical or dead */
+	bool bPulseCondition = false;
 };

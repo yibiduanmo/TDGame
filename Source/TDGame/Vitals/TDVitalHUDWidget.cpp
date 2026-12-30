@@ -2,6 +2,7 @@
 
 #include "Vitals/TDVitalHUDWidget.h"
 #include "Vitals/TDVitalsComponent.h"
+#include "Components/Border.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "GameFramework/Pawn.h"
@@ -24,6 +25,14 @@ void UTDVitalHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 				}
 			}
 		}
+	}
+
+	// Subtle pulse on the status dot while the character is in a critical state.
+	if (ConditionDot && bPulseCondition)
+	{
+		ConditionPulseTime += InDeltaTime;
+		const float Pulse = 0.5f + 0.5f * FMath::Sin(ConditionPulseTime * 5.2f);
+		ConditionDot->SetRenderOpacity(0.55f + 0.45f * Pulse);
 	}
 }
 
@@ -102,7 +111,7 @@ void UTDVitalHUDWidget::RefreshHealth()
 		HealthBar->SetPercent(Percent);
 
 		const FLinearColor BarColor = Vitals && Vitals->IsDead()
-			? FLinearColor(0.3f, 0.3f, 0.32f, 1.f)
+			? FLinearColor(0.25f, 0.27f, 0.32f, 1.f)
 			: (Percent < 0.25f ? CriticalColor : HealthColor);
 		HealthBar->SetFillColorAndOpacity(BarColor);
 	}
@@ -211,6 +220,26 @@ void UTDVitalHUDWidget::RefreshTemperature()
 	RefreshCondition();
 }
 
+void UTDVitalHUDWidget::ApplyConditionVisuals(const FLinearColor& Color)
+{
+	if (ConditionText)
+	{
+		ConditionText->SetColorAndOpacity(FSlateColor(Color));
+	}
+	if (ConditionPill)
+	{
+		ConditionPill->SetBrushColor(FLinearColor(Color.R, Color.G, Color.B, 0.16f));
+	}
+	if (ConditionDot)
+	{
+		ConditionDot->SetBrushColor(Color);
+	}
+	if (ConditionAccent)
+	{
+		ConditionAccent->SetBrushColor(Color);
+	}
+}
+
 void UTDVitalHUDWidget::RefreshCondition()
 {
 	if (!ConditionText)
@@ -221,15 +250,25 @@ void UTDVitalHUDWidget::RefreshCondition()
 	const UTDVitalsComponent* Vitals = BoundVitals.Get();
 	if (!Vitals)
 	{
+		bPulseCondition = false;
+		if (ConditionDot)
+		{
+			ConditionDot->SetRenderOpacity(1.f);
+		}
 		ConditionText->SetText(FText::FromString(TEXT("状态：--")));
-		ConditionText->SetColorAndOpacity(FSlateColor(FLinearColor(0.7f, 0.72f, 0.76f, 1.f)));
+		ApplyConditionVisuals(ConditionUnknownColor);
 		return;
 	}
 
 	if (Vitals->IsDead())
 	{
+		bPulseCondition = false;
+		if (ConditionDot)
+		{
+			ConditionDot->SetRenderOpacity(1.f);
+		}
 		ConditionText->SetText(FText::FromString(TEXT("状态：已死亡")));
-		ConditionText->SetColorAndOpacity(FSlateColor(ConditionCriticalColor));
+		ApplyConditionVisuals(ConditionCriticalColor);
 		return;
 	}
 
@@ -273,14 +312,20 @@ void UTDVitalHUDWidget::RefreshCondition()
 		bCritical = true;
 	}
 
+	bPulseCondition = bCritical;
+	if (!bCritical && ConditionDot)
+	{
+		ConditionDot->SetRenderOpacity(1.f);
+	}
+
 	if (Conditions.Num() == 0)
 	{
 		ConditionText->SetText(FText::FromString(TEXT("状态：正常")));
-		ConditionText->SetColorAndOpacity(FSlateColor(ConditionNormalColor));
+		ApplyConditionVisuals(ConditionNormalColor);
 	}
 	else
 	{
 		ConditionText->SetText(FText::FromString(FString::Printf(TEXT("状态：%s"), *FString::Join(Conditions, TEXT(" / ")))));
-		ConditionText->SetColorAndOpacity(FSlateColor(bCritical ? ConditionCriticalColor : ConditionWarningColor));
+		ApplyConditionVisuals(bCritical ? ConditionCriticalColor : ConditionWarningColor);
 	}
 }
