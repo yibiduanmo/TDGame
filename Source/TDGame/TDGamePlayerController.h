@@ -41,7 +41,7 @@ protected:
 	UPROPERTY(EditAnywhere, Config, Category = "Input|Touch Controls")
 	bool bForceTouchControls = false;
 
-	/** Class of the survival vitals HUD widget (defaults to the native C++ widget) */
+	/** Class of the survival vitals HUD widget. Set this in BP_ThirdPersonPlayerController's Class Defaults (e.g. WBP_VitalHUD). */
 	UPROPERTY(EditAnywhere, Category="UI|Vitals")
 	TSubclassOf<UTDVitalHUDWidget> VitalHUDWidgetClass;
 
@@ -72,9 +72,6 @@ protected:
 	class UTDVitalsComponent* GetPlayerVitals() const;
 
 public:
-
-	/** Constructor */
-	ATDGamePlayerController();
 
 	// ---- Debug console commands (usable from the PIE console) ----
 

@@ -8,21 +8,9 @@
 #include "Blueprint/UserWidget.h"
 #include "GameFramework/Pawn.h"
 #include "TDGame.h"
-#include "UObject/ConstructorHelpers.h"
 #include "Vitals/TDVitalHUDWidget.h"
 #include "Vitals/TDVitalsComponent.h"
 #include "Widgets/Input/SVirtualJoystick.h"
-
-ATDGamePlayerController::ATDGamePlayerController()
-{
-	// Default to the UMG Widget Blueprint so the HUD can be edited visually in the designer.
-	// The controller's Blueprint (BP_ThirdPersonPlayerController) can override VitalHUDWidgetClass.
-	static ConstructorHelpers::FClassFinder<UTDVitalHUDWidget> VitalHUDClassFinder(TEXT("/Game/UI/WBP_VitalHUD"));
-	if (VitalHUDClassFinder.Succeeded())
-	{
-		VitalHUDWidgetClass = VitalHUDClassFinder.Class;
-	}
-}
 
 void ATDGamePlayerController::BeginPlay()
 {
@@ -61,17 +49,13 @@ void ATDGamePlayerController::CreateVitalHUD()
 		return;
 	}
 
-	UClass* WidgetClass = VitalHUDWidgetClass
-		? VitalHUDWidgetClass.Get()
-		: StaticLoadClass(UTDVitalHUDWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_VitalHUD.WBP_VitalHUD_C"));
-
-	if (!WidgetClass)
+	if (!VitalHUDWidgetClass)
 	{
-		UE_LOG(LogTDGame, Error, TEXT("Could not find the survival HUD widget class (/Game/UI/WBP_VitalHUD). HUD will not be shown."));
+		UE_LOG(LogTDGame, Error, TEXT("VitalHUDWidgetClass is not set. Assign WBP_VitalHUD in the player controller Blueprint's Class Defaults (UI|Vitals). HUD will not be shown."));
 		return;
 	}
 
-	VitalHUDWidget = CreateWidget<UTDVitalHUDWidget>(this, WidgetClass);
+	VitalHUDWidget = CreateWidget<UTDVitalHUDWidget>(this, VitalHUDWidgetClass);
 	if (VitalHUDWidget)
 	{
 		VitalHUDWidget->AddToViewport(10);
