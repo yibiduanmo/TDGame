@@ -3,10 +3,21 @@
 #include "Vitals/TDVitalHUDWidget.h"
 #include "Vitals/TDVitalsComponent.h"
 #include "Components/Border.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+
+namespace
+{
+	const FLinearColor NormalValueTextColor(0.95f, 0.97f, 1.f, 0.96f);
+
+	constexpr float TemperatureTrackHeight = 8.f;
+	constexpr float TemperatureMarkerWidth = 4.f;
+	constexpr float TemperatureMarkerHeight = 14.f;
+}
 
 void UTDVitalHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
@@ -27,13 +38,8 @@ void UTDVitalHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 		}
 	}
 
-	// Subtle pulse on the status dot while the character is in a critical state.
-	if (ConditionDot && bPulseCondition)
-	{
-		ConditionPulseTime += InDeltaTime;
-		const float Pulse = 0.5f + 0.5f * FMath::Sin(ConditionPulseTime * 5.2f);
-		ConditionDot->SetRenderOpacity(0.55f + 0.45f * Pulse);
-	}
+	// Keep the temperature marker aligned after the first layout pass or a resolution change.
+	UpdateTemperatureGaugeLayout();
 }
 
 void UTDVitalHUDWidget::BindToVitals(UTDVitalsComponent* InVitals)
@@ -120,8 +126,6 @@ void UTDVitalHUDWidget::RefreshHealth()
 	{
 		HealthValueText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), FMath::RoundToInt(Current), FMath::RoundToInt(Max))));
 	}
-
-	RefreshCondition();
 }
 
 void UTDVitalHUDWidget::RefreshHunger()
@@ -148,8 +152,6 @@ void UTDVitalHUDWidget::RefreshHunger()
 	{
 		HungerValueText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), FMath::RoundToInt(Current), FMath::RoundToInt(Max))));
 	}
-
-	RefreshCondition();
 }
 
 void UTDVitalHUDWidget::RefreshThirst()
@@ -176,8 +178,6 @@ void UTDVitalHUDWidget::RefreshThirst()
 	{
 		ThirstValueText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), FMath::RoundToInt(Current), FMath::RoundToInt(Max))));
 	}
-
-	RefreshCondition();
 }
 
 void UTDVitalHUDWidget::RefreshTemperature()
@@ -185,147 +185,103 @@ void UTDVitalHUDWidget::RefreshTemperature()
 	const UTDVitalsComponent* Vitals = BoundVitals.Get();
 
 	float Temperature = 0.f;
-	float Percent = 0.f;
-	FLinearColor BarColor = TemperatureNormalColor;
+	TemperaturePercent = 0.5f;
+	FLinearColor ValueColor = NormalValueTextColor;
+
 	if (Vitals)
 	{
 		Temperature = Vitals->GetTemperature();
-		Percent = Vitals->GetTemperaturePercent();
+		TemperaturePercent = Vitals->GetTemperaturePercent();
 
-		// Blend from cold blue to normal teal to hot red/orange.
-		const float Normal = Vitals->NormalBodyTemperature;
-		if (Temperature < Normal)
+		if (Vitals->IsHypothermic())
 		{
-			const float Alpha = FMath::Clamp((Temperature - Vitals->GetMinTemperature()) / FMath::Max(Normal - Vitals->GetMinTemperature(), KINDA_SMALL_NUMBER), 0.f, 1.f);
-			BarColor = FMath::Lerp(TemperatureColdColor, TemperatureNormalColor, Alpha);
+			ValueColor = TemperatureColdColor;
 		}
-		else
+		else if (Vitals->IsOverheated())
 		{
-			const float Alpha = FMath::Clamp((Temperature - Normal) / FMath::Max(Vitals->GetMaxTemperature() - Normal, KINDA_SMALL_NUMBER), 0.f, 1.f);
-			BarColor = FMath::Lerp(TemperatureNormalColor, TemperatureHotColor, Alpha);
+			ValueColor = TemperatureHotColor;
 		}
 	}
 
-	if (TemperatureBar)
+	if (TemperatureColdZone)
 	{
-		TemperatureBar->SetPercent(Percent);
-		TemperatureBar->SetFillColorAndOpacity(BarColor);
+		TemperatureColdZone->SetBrushColor(FLinearColor(TemperatureColdColor.R, TemperatureColdColor.G, TemperatureColdColor.B, 0.92f));
+	}
+	if (TemperatureComfortZone)
+	{
+		TemperatureComfortZone->SetBrushColor(FLinearColor(TemperatureNormalColor.R, TemperatureNormalColor.G, TemperatureNormalColor.B, 0.92f));
+	}
+	if (TemperatureHotZone)
+	{
+		TemperatureHotZone->SetBrushColor(FLinearColor(TemperatureHotColor.R, TemperatureHotColor.G, TemperatureHotColor.B, 0.92f));
 	}
 
 	if (TemperatureValueText)
 	{
 		TemperatureValueText->SetText(FText::FromString(Vitals ? FString::Printf(TEXT("%.1f°C"), Temperature) : TEXT("--")));
+		TemperatureValueText->SetColorAndOpacity(FSlateColor(ValueColor));
 	}
 
-	RefreshCondition();
+	UpdateTemperatureGaugeLayout();
 }
 
-void UTDVitalHUDWidget::ApplyConditionVisuals(const FLinearColor& Color)
+void UTDVitalHUDWidget::UpdateTemperatureGaugeLayout()
 {
-	if (ConditionText)
+	if (!TemperatureGauge)
 	{
-		ConditionText->SetColorAndOpacity(FSlateColor(Color));
+		return;
 	}
-	if (ConditionPill)
-	{
-		ConditionPill->SetBrushColor(FLinearColor(Color.R, Color.G, Color.B, 0.16f));
-	}
-	if (ConditionDot)
-	{
-		ConditionDot->SetBrushColor(Color);
-	}
-	if (ConditionAccent)
-	{
-		ConditionAccent->SetBrushColor(Color);
-	}
-}
 
-void UTDVitalHUDWidget::RefreshCondition()
-{
-	if (!ConditionText)
+	const FVector2D GaugeSize = TemperatureGauge->GetCachedGeometry().GetLocalSize();
+	const float GaugeWidth = GaugeSize.X;
+	const float GaugeHeight = GaugeSize.Y > KINDA_SMALL_NUMBER ? GaugeSize.Y : 16.f;
+	if (GaugeWidth <= 1.f)
 	{
 		return;
 	}
 
 	const UTDVitalsComponent* Vitals = BoundVitals.Get();
-	if (!Vitals)
+	const float MinTemperature = Vitals ? Vitals->GetMinTemperature() : 30.f;
+	const float MaxTemperature = Vitals ? Vitals->GetMaxTemperature() : 42.f;
+	const float ColdThreshold = Vitals ? Vitals->HypothermiaThreshold : 35.f;
+	const float HotThreshold = Vitals ? Vitals->HyperthermiaThreshold : 39.f;
+	const float Span = FMath::Max(MaxTemperature - MinTemperature, KINDA_SMALL_NUMBER);
+
+	const float ColdPercent = FMath::Clamp((ColdThreshold - MinTemperature) / Span, 0.f, 1.f);
+	const float HotPercent = FMath::Clamp((HotThreshold - MinTemperature) / Span, ColdPercent, 1.f);
+	const float TrackY = (GaugeHeight - TemperatureTrackHeight) * 0.5f;
+
+	auto PlaceZone = [GaugeWidth, TrackY](UBorder* Zone, float StartPercent, float EndPercent)
 	{
-		bPulseCondition = false;
-		if (ConditionDot)
+		if (!Zone)
 		{
-			ConditionDot->SetRenderOpacity(1.f);
+			return;
 		}
-		ConditionText->SetText(FText::FromString(TEXT("状态：--")));
-		ApplyConditionVisuals(ConditionUnknownColor);
-		return;
-	}
-
-	if (Vitals->IsDead())
-	{
-		bPulseCondition = false;
-		if (ConditionDot)
+		if (UCanvasPanelSlot* ZoneSlot = Cast<UCanvasPanelSlot>(Zone->Slot))
 		{
-			ConditionDot->SetRenderOpacity(1.f);
+			ZoneSlot->SetAutoSize(false);
+			ZoneSlot->SetAlignment(FVector2D(0.f, 0.f));
+			ZoneSlot->SetPosition(FVector2D(StartPercent * GaugeWidth, TrackY));
+			ZoneSlot->SetSize(FVector2D(FMath::Max(0.f, (EndPercent - StartPercent) * GaugeWidth), TemperatureTrackHeight));
 		}
-		ConditionText->SetText(FText::FromString(TEXT("状态：已死亡")));
-		ApplyConditionVisuals(ConditionCriticalColor);
-		return;
-	}
+	};
 
-	TArray<FString> Conditions;
-	bool bCritical = false;
+	PlaceZone(TemperatureColdZone, 0.f, ColdPercent);
+	PlaceZone(TemperatureComfortZone, ColdPercent, HotPercent);
+	PlaceZone(TemperatureHotZone, HotPercent, 1.f);
 
-	if (Vitals->IsStarving())
+	if (TemperatureMarker)
 	{
-		Conditions.Add(TEXT("极度饥饿"));
-		bCritical = true;
-	}
-	else if (Vitals->IsHungry())
-	{
-		Conditions.Add(TEXT("饥饿"));
-	}
+		if (UCanvasPanelSlot* MarkerSlot = Cast<UCanvasPanelSlot>(TemperatureMarker->Slot))
+		{
+			const float MarkerHalfWidth = TemperatureMarkerWidth * 0.5f;
+			const float ClampedPercent = FMath::Clamp(TemperaturePercent, 0.f, 1.f);
+			const float MarkerX = FMath::Clamp(ClampedPercent * GaugeWidth, MarkerHalfWidth, FMath::Max(MarkerHalfWidth, GaugeWidth - MarkerHalfWidth));
 
-	if (Vitals->IsDehydrated())
-	{
-		Conditions.Add(TEXT("严重脱水"));
-		bCritical = true;
-	}
-	else if (Vitals->IsThirsty())
-	{
-		Conditions.Add(TEXT("口渴"));
-	}
-
-	if (Vitals->IsHypothermic())
-	{
-		Conditions.Add(TEXT("失温"));
-		bCritical = true;
-	}
-	else if (Vitals->IsOverheated())
-	{
-		Conditions.Add(TEXT("中暑"));
-		bCritical = true;
-	}
-
-	if (Vitals->GetHealthPercent() < 0.3f)
-	{
-		Conditions.Add(TEXT("重伤"));
-		bCritical = true;
-	}
-
-	bPulseCondition = bCritical;
-	if (!bCritical && ConditionDot)
-	{
-		ConditionDot->SetRenderOpacity(1.f);
-	}
-
-	if (Conditions.Num() == 0)
-	{
-		ConditionText->SetText(FText::FromString(TEXT("状态：正常")));
-		ApplyConditionVisuals(ConditionNormalColor);
-	}
-	else
-	{
-		ConditionText->SetText(FText::FromString(FString::Printf(TEXT("状态：%s"), *FString::Join(Conditions, TEXT(" / ")))));
-		ApplyConditionVisuals(bCritical ? ConditionCriticalColor : ConditionWarningColor);
+			MarkerSlot->SetAutoSize(false);
+			MarkerSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+			MarkerSlot->SetPosition(FVector2D(MarkerX, GaugeHeight * 0.5f));
+			MarkerSlot->SetSize(FVector2D(TemperatureMarkerWidth, TemperatureMarkerHeight));
+		}
 	}
 }

@@ -7,6 +7,7 @@
 #include "TDVitalHUDWidget.generated.h"
 
 class UBorder;
+class UCanvasPanel;
 class UProgressBar;
 class UTextBlock;
 class UTDVitalsComponent;
@@ -17,10 +18,15 @@ class UTDVitalsComponent;
  *  Visual layout and styling live in the Widget Blueprint "WBP_VitalHUD" (Content/UI),
  *  which inherits from this class and can be edited visually in the UMG designer.
  *  Widgets in the Blueprint must use the names below so they bind automatically via
- *  BindWidget (or BindWidgetOptional for the decorative condition widgets).
+ *  BindWidget. Health is the primary, largest bar; hunger, thirst and temperature are
+ *  compact secondary rows without a shared background panel.
+ *
+ *  Body temperature is displayed as a centered gauge instead of a "fuller is better"
+ *  bar: cold (blue), comfortable (green) and hot (red) zones with a marker showing the
+ *  current temperature. Normal body temperature sits in the middle of the gauge.
  *
  *  This class handles game logic: binding to UTDVitalsComponent and refreshing the
- *  bound widgets (values, colors, condition badge, critical pulse) from its delegates.
+ *  bound widgets (values, colors, temperature marker) from its delegates.
  */
 UCLASS(Abstract)
 class TDGAME_API UTDVitalHUDWidget : public UUserWidget
@@ -76,28 +82,25 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category="Vitals|UI", meta=(BindWidget))
 	TObjectPtr<UTextBlock> ThirstValueText;
 
+	/** Canvas that hosts the temperature gauge track, colored zones and marker */
 	UPROPERTY(BlueprintReadOnly, Category="Vitals|UI", meta=(BindWidget))
-	TObjectPtr<UProgressBar> TemperatureBar;
+	TObjectPtr<UCanvasPanel> TemperatureGauge;
+
+	UPROPERTY(BlueprintReadOnly, Category="Vitals|UI", meta=(BindWidget))
+	TObjectPtr<UBorder> TemperatureColdZone;
+
+	UPROPERTY(BlueprintReadOnly, Category="Vitals|UI", meta=(BindWidget))
+	TObjectPtr<UBorder> TemperatureComfortZone;
+
+	UPROPERTY(BlueprintReadOnly, Category="Vitals|UI", meta=(BindWidget))
+	TObjectPtr<UBorder> TemperatureHotZone;
+
+	/** Movable marker showing the current temperature on the gauge */
+	UPROPERTY(BlueprintReadOnly, Category="Vitals|UI", meta=(BindWidget))
+	TObjectPtr<UBorder> TemperatureMarker;
 
 	UPROPERTY(BlueprintReadOnly, Category="Vitals|UI", meta=(BindWidget))
 	TObjectPtr<UTextBlock> TemperatureValueText;
-
-	UPROPERTY(BlueprintReadOnly, Category="Vitals|UI", meta=(BindWidget))
-	TObjectPtr<UTextBlock> ConditionText;
-
-	// ---- Optional decorative widgets from WBP_VitalHUD (tinted dynamically with the condition color) ----
-
-	/** Rounded pill background behind the condition text */
-	UPROPERTY(BlueprintReadOnly, Category="Vitals|UI", meta=(BindWidgetOptional))
-	TObjectPtr<UBorder> ConditionPill;
-
-	/** Small status dot inside the condition pill */
-	UPROPERTY(BlueprintReadOnly, Category="Vitals|UI", meta=(BindWidgetOptional))
-	TObjectPtr<UBorder> ConditionDot;
-
-	/** Accent bar next to the title */
-	UPROPERTY(BlueprintReadOnly, Category="Vitals|UI", meta=(BindWidgetOptional))
-	TObjectPtr<UBorder> ConditionAccent;
 
 	// ---- Design-time colors used for dynamic state feedback ----
 
@@ -117,33 +120,17 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
 	FLinearColor ThirstColor = FLinearColor(0.10f, 0.44f, 0.90f, 1.f);
 
-	/** Temperature bar color when freezing */
+	/** Temperature gauge color when freezing */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
 	FLinearColor TemperatureColdColor = FLinearColor(0.18f, 0.42f, 0.95f, 1.f);
 
-	/** Temperature bar color at normal body temperature */
+	/** Temperature gauge color at normal body temperature */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
 	FLinearColor TemperatureNormalColor = FLinearColor(0.10f, 0.68f, 0.50f, 1.f);
 
-	/** Temperature bar color when overheating */
+	/** Temperature gauge color when overheating */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
 	FLinearColor TemperatureHotColor = FLinearColor(0.92f, 0.18f, 0.06f, 1.f);
-
-	/** Condition color when everything is normal (text, status dot, accent bar and pill tint) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
-	FLinearColor ConditionNormalColor = FLinearColor(0.36f, 0.86f, 0.54f, 1.f);
-
-	/** Condition color for non-critical warnings */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
-	FLinearColor ConditionWarningColor = FLinearColor(0.98f, 0.68f, 0.26f, 1.f);
-
-	/** Condition color for critical states */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
-	FLinearColor ConditionCriticalColor = FLinearColor(0.95f, 0.34f, 0.26f, 1.f);
-
-	/** Condition color when no vitals component is bound */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Vitals|Colors")
-	FLinearColor ConditionUnknownColor = FLinearColor(0.58f, 0.64f, 0.74f, 1.f);
 
 private:
 
@@ -151,17 +138,13 @@ private:
 	void RefreshHunger();
 	void RefreshThirst();
 	void RefreshTemperature();
-	void RefreshCondition();
 
-	/** Applies the given condition color to the condition text and optional decorative widgets */
-	void ApplyConditionVisuals(const FLinearColor& Color);
+	/** Recomputes the temperature zone widths and marker position from the gauge geometry */
+	void UpdateTemperatureGaugeLayout();
 
 	/** Weak pointer to the bound component */
 	TWeakObjectPtr<UTDVitalsComponent> BoundVitals;
 
-	/** Drives the critical-state pulse animation of the status dot */
-	float ConditionPulseTime = 0.f;
-
-	/** True while the current condition is critical or dead */
-	bool bPulseCondition = false;
+	/** Body temperature mapped to 0-1, used to place the gauge marker */
+	float TemperaturePercent = 0.5f;
 };
