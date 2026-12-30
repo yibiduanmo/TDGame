@@ -18,13 +18,15 @@ public class TDGame : ModuleRules
 			"StateTreeModule",
 			"GameplayStateTreeModule",
 			"UMG",
-			"Slate"
+			"Slate",
+			"SlateCore"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
 
 		PublicIncludePaths.AddRange(new string[] {
 			"TDGame",
+			"TDGame/Vitals",
 			"TDGame/Variant_Platforming",
 			"TDGame/Variant_Platforming/Animation",
 			"TDGame/Variant_Combat",
