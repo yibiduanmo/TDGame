@@ -24,3 +24,7 @@ Saved/
 # Build / debug leftovers
 *.pdb
 *.log
+
+# MCP Settings: claude code / opencode
+.mcp.json
+opencode.jsonc
