@@ -25,6 +25,15 @@ Saved/
 *.pdb
 *.log
 
+# Art / Blender / Python leftovers
+*.blend1
+*.blend2
+*.blend@
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
 # MCP Settings: claude code / opencode
 .mcp.json
 opencode.jsonc
