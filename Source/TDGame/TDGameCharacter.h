@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Logging/LogMacros.h"
+#include "Enemies/TDEnemyTypes.h"
 #include "TDGameCharacter.generated.h"
 
 class USpringArmComponent;
@@ -20,7 +21,7 @@ DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
  *  Implements a controllable orbiting camera
  */
 UCLASS(abstract)
-class ATDGameCharacter : public ACharacter
+class ATDGameCharacter : public ACharacter, public ITDEnemyAttackTarget
 {
 	GENERATED_BODY()
 
@@ -100,5 +101,9 @@ public:
 
 	/** Returns the survival vitals component **/
 	FORCEINLINE class UTDVitalsComponent* GetVitalsComponent() const { return VitalsComponent; }
+
+	// ~begin ITDEnemyAttackTarget interface
+	virtual void ApplyEnemyDamage_Implementation(float Damage, AActor* DamageSource) override;
+	// ~end ITDEnemyAttackTarget interface
 };
 

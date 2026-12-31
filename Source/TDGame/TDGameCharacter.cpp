@@ -135,3 +135,12 @@ void ATDGameCharacter::DoJumpEnd()
 	// signal the character to stop jumping
 	StopJumping();
 }
+
+void ATDGameCharacter::ApplyEnemyDamage_Implementation(float Damage, AActor* DamageSource)
+{
+	if (Damage <= 0.f || !VitalsComponent)
+	{
+		return;
+	}
+	VitalsComponent->ApplyDamage(Damage);
+}

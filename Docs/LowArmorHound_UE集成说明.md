@@ -102,3 +102,49 @@ Montage：
 | 0 | 停止当前 Montage，回到移动/待机 |
 
 > 注意：预览用的是 `BP_ThirdPersonCharacter` 的玩家输入与镜头，仅用于资产预览，不是最终敌人实现。
+
+## 6. 阶段 C：敌人战斗与 AI 接入
+
+### 6.1 代码结构（`Source/TDGame/Enemies/`）
+
+| 文件 | 职责 |
+|---|---|
+| `TDEnemyTypes.h` | `ETDEnemyAIState` 状态枚举；`ITDEnemyAttackTarget` 受击目标接口（玩家已实现，后续基地/塔可直接实现） |
+| `TDEnemyDataAsset.h/.cpp` | 数据资产：血量、护甲、移速、攻击伤害/距离/冷却、扑击参数、搜索范围、尸体时间、各动作 Montage |
+| `TDEnemyCharacter.h/.cpp` | 通用敌人本体：属性、`TakeDamage`（护甲减伤）、Montage 通知窗口命中、扑击位移、受击、死亡/尸体清理、注册表上报 |
+| `TDEnemyAIController.h/.cpp` | 索敌与导航驱动：优先带 `TDEnemyTarget` 标签的目标，否则玩家；`MoveToActor` 走 NavMesh + RVO 避让；中距离随机扑击 |
+| `TDEnemyRegistrySubsystem.h/.cpp` | 世界级存活敌人注册表：数量统计、最近敌人查询、死亡事件广播 |
+| `TDEnemySpawner.h/.cpp` | 波次刷怪器：在导航网格可达点生成、支持手动 `StartWave(N)` / `StartAutoWaves()`、波次间隔与清波事件 |
+| `TDGameCharacter.h/.cpp` | 实现 `ITDEnemyAttackTarget`，`ApplyEnemyDamage` 扣 `UTDVitalsComponent` 血量 |
+
+### 6.2 新增资产
+
+- `Content/Characters/LowArmorHound/Data/DA_LowArmorHound`
+  - 血量 30、护甲 0（低甲）、移速 400、攻击伤害 8、攻击距离 165、攻击冷却 1.1s
+  - 受击冷却 2.5s；扑击概率 0.35、距离 220~420、扑击速度 900、伤害 ×1.4
+  - 搜索范围 6000；尸体保留 3s；关联 5 个 Montage 与出场嚎叫
+- `Content/Characters/LowArmorHound/BP_LowArmorHound`
+  - 父类 `ATDEnemyCharacter`，挂 `SK_LowArmorHound` + `ABP_LowArmorHound`，胶囊半径 50 / 半高 65
+- `Content/Characters/LowArmorHound/Preview/BP_LowArmorHoundSpawner`
+  - 父类 `ATDEnemySpawner`，`EnemyClass` 已指向 `BP_LowArmorHound`
+
+### 6.3 关卡导航
+
+- `Lvl_ThirdPerson` 已添加 `NavMeshBoundsVolume_Playground`，覆盖范围约 X/Y ±2500、Z -500~1100。
+- 关卡内自动生成 `RecastNavMesh`，`AverageLayersPerTile` 调为 8 以避免平台分层时的瓦片数量警告。
+- 后续换图或扩展地图时，需要在新地图内放置 `NavMeshBoundsVolume` 并保证覆盖可行走区域。
+
+### 6.4 使用方式
+
+1. **刷怪**：把 `BP_LowArmorHoundSpawner` 拖入关卡：
+   - 勾选 `bAutoStartOnBeginPlay` 自动开波；或关卡蓝图/GameMode 调用 `StartWave(N)` / `StartAutoWaves()`。
+   - `EnemiesPerWave` 每组数量，`TotalWaves` 波数（0 为无限），`SpawnInterval` 同波间隔，`WaveCooldown` 波间间隔。
+2. **索敌**：默认追玩家；如需优先攻击基地/塔，给目标 Actor 加 `TDEnemyTarget` 标签并实现 `ITDEnemyAttackTarget`（或挂 `UTDVitalsComponent`）。
+3. **玩家攻击敌人**：对敌人调用 `UGameplayStatics::ApplyDamage` 或 `ApplyDamage`；敌人会按护甲减伤、触发受击 Montage（冷却 2.5s）或死亡。
+4. **命中窗口**：`AttackHitWindow` 通知触发时结算伤害；`PounceLaunch` 触发扑击位移。玩家血量通过 HUD 可见变化。
+
+### 6.5 已实测（PIE）
+
+- 在 `Lvl_ThirdPerson` 中临时放置刷怪器，Run 2 只低甲狗：正常通过 NavMesh 寻找玩家、靠近、撕咬，玩家 HUD 血量由 100 降到 0。
+- 编辑器重启后 `NavMeshBoundsVolume` / `RecastNavMesh` 仍正常加载。
+- 敌人受击/死亡逻辑已接入通用伤害链，等玩家战斗攻击或塔防伤害接入后即可触发。
