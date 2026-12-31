@@ -138,9 +138,11 @@ void UTDVitalsComponent::SetHealthInternal(float NewHealth)
 
 	const bool bWasDead = bDead;
 	CurrentHealth = Clamped;
-	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
 
-	if (!bWasDead && CurrentHealth <= 0.f)
+	// Update the dead state before broadcasting so listeners (such as the HUD)
+	// observe the final state when handling OnHealthChanged.
+	const bool bJustDied = !bWasDead && CurrentHealth <= 0.f;
+	if (bJustDied)
 	{
 		bDead = true;
 		UE_LOG(LogTDGame, Log, TEXT("%s died."), *GetNameSafe(GetOwner()));
@@ -150,7 +152,12 @@ void UTDVitalsComponent::SetHealthInternal(float NewHealth)
 			MovementComponent->StopMovementImmediately();
 			MovementComponent->DisableMovement();
 		}
+	}
 
+	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
+
+	if (bJustDied)
+	{
 		OnDeath.Broadcast();
 	}
 }
