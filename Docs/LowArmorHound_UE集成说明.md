@@ -120,9 +120,9 @@ Montage：
 ### 6.2 新增资产
 
 - `Content/Characters/LowArmorHound/Data/DA_LowArmorHound`
-  - 血量 30、护甲 0（低甲）、移速 400、攻击伤害 8、攻击距离 165、攻击冷却 1.1s
+  - 血量 30、护甲 0（低甲）、移速 560（略快于玩家 500，持续跑也能追上）、攻击伤害 8、攻击距离 165、攻击冷却 1.1s
   - 受击冷却 2.5s；扑击概率 0.35、距离 220~420、扑击速度 900、伤害 ×1.4
-  - 搜索范围 6000；尸体保留 3s；关联 5 个 Montage 与出场嚎叫
+  - 搜索范围 6000；尸体保留 3s；关联 5 个 Montage；`bUseSpawnHowl` 当前关闭（出场立即追击，可再开启 2.17s 嚎叫前摇）
 - `Content/Characters/LowArmorHound/BP_LowArmorHound`
   - 父类 `ATDEnemyCharacter`，挂 `SK_LowArmorHound` + `ABP_LowArmorHound`，胶囊半径 50 / 半高 65
 - `Content/Characters/LowArmorHound/Preview/BP_LowArmorHoundSpawner`
@@ -148,3 +148,15 @@ Montage：
 - 在 `Lvl_ThirdPerson` 中临时放置刷怪器，Run 2 只低甲狗：正常通过 NavMesh 寻找玩家、靠近、撕咬，玩家 HUD 血量由 100 降到 0。
 - 编辑器重启后 `NavMeshBoundsVolume` / `RecastNavMesh` 仍正常加载。
 - 敌人受击/死亡逻辑已接入通用伤害链，等玩家战斗攻击或塔防伤害接入后即可触发。
+
+### 6.6 AI 追击调优与修复记录
+
+- `RecastNavMesh` 的 `RuntimeGeneration` 改为 **Dynamic**，运行时自动生成导航网格；`NavMeshBoundsVolume_Playground` + 刷怪器均已持久化在 `Lvl_ThirdPerson`。
+- `TDEnemyAIController` **每帧 Tick**（`TickInterval = 0`），保证 `AddMovementInput` 直追兜底在 60 FPS 下每帧都能驱动 CharacterMovement。
+- AI 逻辑：优先 `MoveToActor` 走 NavMesh；路径失败/中途停住时切换**直线转向追击**，并每秒重试 NavMesh，恢复后切回正常寻路。
+- 敌人角色开启 `bCanWalkOffLedges`，玩家跳下平台/下层时能继续跟下。
+- 刷怪器位置调整到平台顶面附近 `(0, 320, 215)`，避免敌人出生悬空导致初始寻路失败。
+- `DA_LowArmorHound`：`MoveSpeed = 560`（> 玩家 500），`bUseSpawnHowl = false`（出场立即追击）。
+- **NavMesh 运行时构建修复**：PIE 下 `RuntimeGeneration=Dynamic` 的 `RecastNavMesh` 虽然存在，但没有自动生成瓦片（`FindPathSync` 失败、`MoveToActor` 返回 Failed），之前因此触发直线兜底。现在在 `ATDEnemySpawner::BeginPlay` 中显式调用一次 `UNavigationSystemV1::Build()`（日志显示约 0.02s 完成），刷怪点也由 `K2_GetRandomReachablePointInRadius` 成功投影到 NavMesh。
+- AI 追击接受半径调整为 `AttackRange * 0.5`，避免走到 `AttackRange` 边缘时误判“路径结束”。
+- 实测：3 只低甲狗从不同导航网格点出生，`MoveToActor` 返回 `RequestSuccessful`、状态 `Moving`，全程走 NavMesh 路径，无直线兜底触发；约 8 秒击杀静止玩家。直接直线转向仅作为导航不可用时的后备。

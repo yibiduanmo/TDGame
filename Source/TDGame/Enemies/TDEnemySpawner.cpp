@@ -16,6 +16,19 @@ void ATDEnemySpawner::BeginPlay()
 {
 	Super::BeginPlay();
 
+	UE_LOG(LogTDGame, Log, TEXT("Spawner %s BeginPlay AutoStart=%d EnemyClass=%s Location=%s"),
+		*GetName(), bAutoStartOnBeginPlay ? 1 : 0, *GetNameSafe(EnemyClass), *GetActorLocation().ToCompactString());
+
+	if (UNavigationSystemV1* NavSys = UNavigationSystemV1::GetCurrent(GetWorld()))
+	{
+		ANavigationData* NavData = NavSys->GetDefaultNavDataInstance(FNavigationSystem::DontCreate);
+		UE_LOG(LogTDGame, Log, TEXT("Spawner NavData=%s GenMode=%d Building=%d"),
+			*GetNameSafe(NavData), NavData ? (int32)NavData->GetRuntimeGenerationMode() : -1,
+			NavSys->IsNavigationBuildInProgress() ? 1 : 0);
+		NavSys->Build();
+		UE_LOG(LogTDGame, Log, TEXT("Spawner NavSys->Build() done, Building=%d"), NavSys->IsNavigationBuildInProgress() ? 1 : 0);
+	}
+
 	if (bAutoStartOnBeginPlay)
 	{
 		StartAutoWaves();
@@ -46,6 +59,7 @@ void ATDEnemySpawner::StartWave(int32 EnemiesToSpawn)
 	PendingSpawns = EnemiesToSpawn;
 	AliveInWave = 0;
 	++WavesStarted;
+	UE_LOG(LogTDGame, Log, TEXT("Spawner %s StartWave count=%d wave=%d"), *GetName(), EnemiesToSpawn, WavesStarted);
 
 	if (InitialDelay > 0.f)
 	{
@@ -128,6 +142,7 @@ void ATDEnemySpawner::SpawnNextEnemy()
 	{
 		++AliveInWave;
 		Spawned->OnEnemyDied.AddDynamic(this, &ATDEnemySpawner::HandleEnemyDied);
+		UE_LOG(LogTDGame, Log, TEXT("Spawner %s spawned %s at %s"), *GetName(), *GetNameSafe(Spawned), *Spawned->GetActorLocation().ToCompactString());
 	}
 	else
 	{

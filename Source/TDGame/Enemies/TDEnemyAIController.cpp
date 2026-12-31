@@ -1,14 +1,18 @@
 #include "Enemies/TDEnemyAIController.h"
+#include "AITypes.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "Enemies/TDEnemyCharacter.h"
 #include "Enemies/TDEnemyDataAsset.h"
 #include "Kismet/GameplayStatics.h"
+#include "NavigationSystem.h"
+#include "TDGame.h"
 #include "Vitals/TDVitalsComponent.h"
 
 ATDEnemyAIController::ATDEnemyAIController()
 {
 	PrimaryActorTick.bCanEverTick = true;
-	PrimaryActorTick.TickInterval = 0.1f;
+	// Must tick every frame: movement input is consumed by CharacterMovement per frame.
+	PrimaryActorTick.TickInterval = 0.f;
 }
 
 void ATDEnemyAIController::OnPossess(APawn* InPawn)
@@ -18,16 +22,21 @@ void ATDEnemyAIController::OnPossess(APawn* InPawn)
 	ControlledEnemy = Cast<ATDEnemyCharacter>(InPawn);
 	CurrentTarget = nullptr;
 	NextRepathTime = 0.f;
-
-	if (ControlledEnemy)
-	{
-		if (const UTDEnemyDataAsset* Data = ControlledEnemy->GetEnemyData())
-		{
-			PrimaryActorTick.TickInterval = FMath::Max(0.05f, Data->ThinkInterval);
-		}
-	}
+	NextNavRetryTime = 0.f;
+	LastMoveIssueTime = -1.f;
+	bDirectSteering = false;
 
 	NextAttackTime = GetWorld() ? GetWorld()->GetTimeSeconds() + 0.35f : 0.f;
+
+	if (UWorld* World = GetWorld())
+	{
+		UNavigationSystemV1* NavSys = UNavigationSystemV1::GetCurrent(World);
+		const ANavigationData* NavData = NavSys ? NavSys->GetDefaultNavDataInstance(FNavigationSystem::DontCreate) : nullptr;
+		UE_LOG(LogTDGame, Log, TEXT("AIController %s possessed %s NavSys=%s NavData=%s Building=%d Bounds=%d"),
+			*GetName(), *GetNameSafe(InPawn), *GetNameSafe(NavSys), *GetNameSafe(NavData),
+			NavSys ? (NavSys->IsNavigationBuildInProgress() ? 1 : 0) : -1,
+			NavSys ? NavSys->GetNavigationBounds().Num() : -1);
+	}
 }
 
 void ATDEnemyAIController::OnUnPossess()
@@ -42,6 +51,9 @@ void ATDEnemyAIController::SetTargetActor(AActor* NewTarget)
 {
 	CurrentTarget = IsValid(NewTarget) && NewTarget != ControlledEnemy ? NewTarget : nullptr;
 	NextRepathTime = 0.f;
+	NextNavRetryTime = 0.f;
+	LastMoveIssueTime = -1.f;
+	bDirectSteering = false;
 }
 
 bool ATDEnemyAIController::IsTargetAlive(const AActor* Target) const
@@ -134,10 +146,10 @@ void ATDEnemyAIController::Tick(float DeltaSeconds)
 
 	const float Now = GetWorld()->GetTimeSeconds();
 
+	AActor* PreviousTarget = CurrentTarget;
 	if (!IsValid(CurrentTarget) || !IsTargetAlive(CurrentTarget))
 	{
 		CurrentTarget = FindBestTarget();
-		NextRepathTime = 0.f;
 	}
 
 	const float CurrentDist = CurrentTarget
@@ -149,9 +161,22 @@ void ATDEnemyAIController::Tick(float DeltaSeconds)
 		CurrentTarget = FindBestTarget();
 	}
 
+	if (CurrentTarget != PreviousTarget)
+	{
+		NextRepathTime = 0.f;
+		NextNavRetryTime = 0.f;
+		LastMoveIssueTime = -1.f;
+		bDirectSteering = false;
+		UE_LOG(LogTDGame, Log, TEXT("%s acquired target %s (dist %.0f)"), *ControlledEnemy->GetName(),
+			*GetNameSafe(CurrentTarget), IsValid(CurrentTarget)
+				? FVector::Dist2D(ControlledEnemy->GetActorLocation(), CurrentTarget->GetActorLocation())
+				: -1.f);
+	}
+
 	if (!CurrentTarget)
 	{
 		StopMovement();
+		bDirectSteering = false;
 		if (ControlledEnemy->GetAIState() == ETDEnemyAIState::Chasing)
 		{
 			ControlledEnemy->SetAIState(ETDEnemyAIState::Idle);
@@ -175,6 +200,7 @@ void ATDEnemyAIController::Tick(float DeltaSeconds)
 	if (Distance <= Data->AttackRange)
 	{
 		StopMovement();
+		bDirectSteering = false;
 		ControlledEnemy->FaceTarget(CurrentTarget);
 		if (Now >= NextAttackTime)
 		{
@@ -195,6 +221,7 @@ void ATDEnemyAIController::Tick(float DeltaSeconds)
 		if (Length > 0.f)
 		{
 			NextAttackTime = Now + Length + Data->AttackCooldown;
+			bDirectSteering = false;
 			return;
 		}
 	}
@@ -204,10 +231,74 @@ void ATDEnemyAIController::Tick(float DeltaSeconds)
 		ControlledEnemy->SetAIState(ETDEnemyAIState::Chasing);
 	}
 
-	if (Now >= NextRepathTime)
+	// Keep the navmesh stop distance well inside AttackRange (bStopOnOverlap also adds the goal radius).
+	const float AcceptanceRadius = FMath::Max(20.f, Data->AttackRange * 0.5f);
+
+	if (!bDirectSteering)
 	{
-		const float AcceptanceRadius = FMath::Max(40.f, Data->AttackRange * 0.75f);
-		MoveToActor(CurrentTarget, AcceptanceRadius, true, true, true, nullptr, true);
-		NextRepathTime = Now + 0.35f;
+		if (Now >= NextRepathTime)
+		{
+			const EPathFollowingRequestResult::Type MoveResult = MoveToActor(CurrentTarget, AcceptanceRadius, true, true, true, nullptr, true);
+			NextRepathTime = Now + 0.35f;
+			LastMoveIssueTime = Now;
+			UE_LOG(LogTDGame, Verbose, TEXT("%s MoveToActor result=%d dist=%.0f status=%d"), *ControlledEnemy->GetName(), (int32)MoveResult, Distance, (int32)GetMoveStatus());
+			if (MoveResult == EPathFollowingRequestResult::Failed)
+			{
+				bDirectSteering = true;
+				NextNavRetryTime = Now + 1.f;
+				UE_LOG(LogTDGame, Log, TEXT("%s nav path not ready, using direct steering fallback."), *ControlledEnemy->GetName());
+			}
+		}
+		else if (LastMoveIssueTime >= 0.f && Now - LastMoveIssueTime > 0.2f && GetMoveStatus() != EPathFollowingStatus::Moving)
+		{
+			// NavMesh path ended (e.g. partial path to a disconnected ledge) but target is still out of range.
+			bDirectSteering = true;
+			NextNavRetryTime = Now + 1.f;
+			UE_LOG(LogTDGame, Log, TEXT("%s nav path stalled, using direct steering fallback. dist=%.0f status=%d age=%.2f"),
+				*ControlledEnemy->GetName(), Distance, (int32)GetMoveStatus(), Now - LastMoveIssueTime);
+		}
+	}
+
+	if (bDirectSteering)
+	{
+		FVector ToTarget = CurrentTarget->GetActorLocation() - ControlledEnemy->GetActorLocation();
+		ToTarget.Z = 0.f;
+		if (!ToTarget.IsNearlyZero())
+		{
+			ControlledEnemy->AddMovementInput(ToTarget.GetSafeNormal(), 1.f);
+		}
+
+		// Periodically try the NavMesh again (it may still be generating at level start).
+		if (Now >= NextNavRetryTime)
+		{
+			if (UNavigationSystemV1* NavSys = UNavigationSystemV1::GetCurrent(GetWorld()))
+			{
+				if (ANavigationData* NavData = NavSys->GetDefaultNavDataInstance(FNavigationSystem::DontCreate))
+				{
+					const FPathFindingQuery Query(ControlledEnemy, *NavData, ControlledEnemy->GetNavAgentLocation(), CurrentTarget->GetActorLocation());
+					const FPathFindingResult PathResult = NavSys->FindPathSync(Query);
+					const bool bPartial = PathResult.Path.IsValid() && PathResult.Path->IsPartial();
+					const float PathLen = PathResult.Path.IsValid() ? PathResult.Path->GetLength() : -1.f;
+					UE_LOG(LogTDGame, Verbose, TEXT("%s FindPathSync result=%d partial=%d len=%.0f bounds=%d building=%d"),
+						*ControlledEnemy->GetName(), (int32)PathResult.Result,
+						bPartial ? 1 : 0, PathLen,
+						NavSys->GetNavigationBounds().Num(), NavSys->IsNavigationBuildInProgress() ? 1 : 0);
+				}
+			}
+			const EPathFollowingRequestResult::Type RetryResult = MoveToActor(CurrentTarget, AcceptanceRadius, true, true, true, nullptr, true);
+			LastMoveIssueTime = Now;
+			UE_LOG(LogTDGame, Verbose, TEXT("%s nav retry result=%d dist=%.0f"), *ControlledEnemy->GetName(), (int32)RetryResult, Distance);
+			if (RetryResult == EPathFollowingRequestResult::RequestSuccessful
+				|| RetryResult == EPathFollowingRequestResult::AlreadyAtGoal)
+			{
+				bDirectSteering = false;
+				NextRepathTime = Now + 0.35f;
+				UE_LOG(LogTDGame, Log, TEXT("%s nav path available again, resuming NavMesh movement."), *ControlledEnemy->GetName());
+			}
+			else
+			{
+				NextNavRetryTime = Now + 1.f;
+			}
+		}
 	}
 }

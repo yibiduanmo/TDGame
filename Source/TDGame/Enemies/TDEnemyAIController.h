@@ -40,4 +40,7 @@ protected:
 
 	float NextAttackTime = 0.f;
 	float NextRepathTime = 0.f;
+	float NextNavRetryTime = 0.f;
+	float LastMoveIssueTime = -1.f;
+	bool bDirectSteering = false;
 };

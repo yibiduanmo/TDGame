@@ -28,6 +28,7 @@ ATDEnemyCharacter::ATDEnemyCharacter()
 
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->bOrientRotationToMovement = true;
+	Move->bCanWalkOffLedges = true;
 	Move->RotationRate = FRotator(0.f, 720.f, 0.f);
 	Move->MaxWalkSpeed = 400.f;
 	Move->MaxAcceleration = 2400.f;
@@ -71,6 +72,8 @@ void ATDEnemyCharacter::BeginPlay()
 	}
 
 	AIState = ETDEnemyAIState::Idle;
+	UE_LOG(LogTDGame, Log, TEXT("Enemy %s BeginPlay Data=%s Controller=%s Location=%s"),
+		*GetName(), *GetNameSafe(EnemyData), *GetNameSafe(GetController()), *GetActorLocation().ToCompactString());
 
 	if (EnemyData && EnemyData->bUseSpawnHowl && EnemyData->HowlSpawnMontage)
 	{
