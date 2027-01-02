@@ -1,0 +1,337 @@
+[
+  {
+    "file": "SK_LowArmorHound.fbx",
+    "size_kb": 7719.3,
+    "armatures": 1,
+    "meshes": 1,
+    "actions": [],
+    "bones": 24,
+    "verts": 16420,
+    "dimensions": [
+      0.632,
+      2.161,
+      1.318
+    ],
+    "unweighted_check_skipped": true
+  },
+  {
+    "file": "SK_LowArmorHound_AllAnims.fbx",
+    "size_kb": 9298.5,
+    "armatures": 1,
+    "meshes": 1,
+    "actions": [
+      {
+        "name": "LowArmorHound_Rig|Attack_Bite",
+        "range": [
+          1,
+          28
+        ],
+        "bones": 249,
+        "delta_mid": 0.6151,
+        "delta_end": 0.0,
+        "root_shift_local": 0.0
+      },
+      {
+        "name": "LowArmorHound_Rig|Attack_Pounce",
+        "range": [
+          1,
+          44
+        ],
+        "bones": 249,
+        "delta_mid": 1.1694,
+        "delta_end": 0.0,
+        "root_shift_local": 0.0
+      },
+      {
+        "name": "LowArmorHound_Rig|Death",
+        "range": [
+          1,
+          48
+        ],
+        "bones": 249,
+        "delta_mid": 1.2087,
+        "delta_end": 1.5141,
+        "root_shift_local": 0.0
+      },
+      {
+        "name": "LowArmorHound_Rig|Hit_React",
+        "range": [
+          1,
+          22
+        ],
+        "bones": 249,
+        "delta_mid": 0.1699,
+        "delta_end": 0.0,
+        "root_shift_local": 0.0
+      },
+      {
+        "name": "LowArmorHound_Rig|Howl_Spawn",
+        "range": [
+          1,
+          66
+        ],
+        "bones": 249,
+        "delta_mid": 0.9965,
+        "delta_end": 0.0,
+        "root_shift_local": 0.0
+      },
+      {
+        "name": "LowArmorHound_Rig|Idle",
+        "range": [
+          1,
+          91
+        ],
+        "bones": 249,
+        "delta_mid": 0.1288,
+        "delta_end": 0.0,
+        "root_shift_local": 0.0
+      },
+      {
+        "name": "LowArmorHound_Rig|Run",
+        "range": [
+          1,
+          21
+        ],
+        "bones": 249,
+        "delta_mid": 1.0836,
+        "delta_end": 0.0,
+        "root_shift_local": 0.0
+      },
+      {
+        "name": "LowArmorHound_Rig|Walk",
+        "range": [
+          1,
+          33
+        ],
+        "bones": 249,
+        "delta_mid": 0.5718,
+        "delta_end": 0.0,
+        "root_shift_local": 0.0
+      }
+    ],
+    "bones": 24,
+    "verts": 16420,
+    "dimensions": [
+      0.632,
+      2.165,
+      1.324
+    ],
+    "unweighted_check_skipped": true
+  },
+  {
+    "file": "A_LowArmorHound_Attack_Bite.fbx",
+    "size_kb": 929.7,
+    "armatures": 1,
+    "meshes": 1,
+    "actions": [
+      {
+        "name": "LowArmorHound_Rig|Attack_Bite",
+        "range": [
+          1,
+          28
+        ],
+        "bones": 249,
+        "delta_mid": 0.6151,
+        "delta_end": 0.0,
+        "root_shift_local": 0.0
+      }
+    ],
+    "bones": 24,
+    "verts": 16420,
+    "dimensions": [
+      0.632,
+      2.17,
+      1.325
+    ],
+    "unweighted_check_skipped": true
+  },
+  {
+    "file": "A_LowArmorHound_Attack_Pounce.fbx",
+    "size_kb": 948.4,
+    "armatures": 1,
+    "meshes": 1,
+    "actions": [
+      {
+        "name": "LowArmorHound_Rig|Attack_Pounce",
+        "range": [
+          1,
+          44
+        ],
+        "bones": 249,
+        "delta_mid": 1.1694,
+        "delta_end": 0.0,
+        "root_shift_local": 0.0
+      }
+    ],
+    "bones": 24,
+    "verts": 16420,
+    "dimensions": [
+      0.632,
+      2.17,
+      1.325
+    ],
+    "unweighted_check_skipped": true
+  },
+  {
+    "file": "A_LowArmorHound_Death.fbx",
+    "size_kb": 957.7,
+    "armatures": 1,
+    "meshes": 1,
+    "actions": [
+      {
+        "name": "LowArmorHound_Rig|Death",
+        "range": [
+          1,
+          48
+        ],
+        "bones": 249,
+        "delta_mid": 1.2087,
+        "delta_end": 1.5141,
+        "root_shift_local": 0.0
+      }
+    ],
+    "bones": 24,
+    "verts": 16420,
+    "dimensions": [
+      1.516,
+      2.163,
+      0.76
+    ],
+    "unweighted_check_skipped": true
+  },
+  {
+    "file": "A_LowArmorHound_Hit_React.fbx",
+    "size_kb": 916.0,
+    "armatures": 1,
+    "meshes": 1,
+    "actions": [
+      {
+        "name": "LowArmorHound_Rig|Hit_React",
+        "range": [
+          1,
+          22
+        ],
+        "bones": 249,
+        "delta_mid": 0.1699,
+        "delta_end": 0.0,
+        "root_shift_local": 0.0
+      }
+    ],
+    "bones": 24,
+    "verts": 16420,
+    "dimensions": [
+      0.632,
+      2.17,
+      1.325
+    ],
+    "unweighted_check_skipped": true
+  },
+  {
+    "file": "A_LowArmorHound_Howl_Spawn.fbx",
+    "size_kb": 980.2,
+    "armatures": 1,
+    "meshes": 1,
+    "actions": [
+      {
+        "name": "LowArmorHound_Rig|Howl_Spawn",
+        "range": [
+          1,
+          66
+        ],
+        "bones": 249,
+        "delta_mid": 0.9965,
+        "delta_end": 0.0,
+        "root_shift_local": 0.0
+      }
+    ],
+    "bones": 24,
+    "verts": 16420,
+    "dimensions": [
+      0.632,
+      2.17,
+      1.325
+    ],
+    "unweighted_check_skipped": true
+  },
+  {
+    "file": "A_LowArmorHound_Idle.fbx",
+    "size_kb": 1024.9,
+    "armatures": 1,
+    "meshes": 1,
+    "actions": [
+      {
+        "name": "LowArmorHound_Rig|Idle",
+        "range": [
+          1,
+          91
+        ],
+        "bones": 249,
+        "delta_mid": 0.1288,
+        "delta_end": 0.0,
+        "root_shift_local": 0.0
+      }
+    ],
+    "bones": 24,
+    "verts": 16420,
+    "dimensions": [
+      0.632,
+      2.161,
+      1.318
+    ],
+    "unweighted_check_skipped": true
+  },
+  {
+    "file": "A_LowArmorHound_Run.fbx",
+    "size_kb": 913.8,
+    "armatures": 1,
+    "meshes": 1,
+    "actions": [
+      {
+        "name": "LowArmorHound_Rig|Run",
+        "range": [
+          1,
+          21
+        ],
+        "bones": 249,
+        "delta_mid": 1.0836,
+        "delta_end": 0.0,
+        "root_shift_local": 0.0
+      }
+    ],
+    "bones": 24,
+    "verts": 16420,
+    "dimensions": [
+      0.633,
+      2.343,
+      1.279
+    ],
+    "unweighted_check_skipped": true
+  },
+  {
+    "file": "A_LowArmorHound_Walk.fbx",
+    "size_kb": 929.7,
+    "armatures": 1,
+    "meshes": 1,
+    "actions": [
+      {
+        "name": "LowArmorHound_Rig|Walk",
+        "range": [
+          1,
+          33
+        ],
+        "bones": 249,
+        "delta_mid": 0.5718,
+        "delta_end": 0.0,
+        "root_shift_local": 0.0
+      }
+    ],
+    "bones": 24,
+    "verts": 16420,
+    "dimensions": [
+      0.632,
+      2.165,
+      1.324
+    ],
+    "unweighted_check_skipped": true
+  }
+]
